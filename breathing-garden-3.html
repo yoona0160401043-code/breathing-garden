@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Breathing Garden</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#f4f2ee;--panel:#faf9f7;--border:rgba(0,0,0,0.08);
+  --text:#2a2825;--muted:#8c8880;--hint:#b8b4ae;
+  --purple:#7F77DD;--purple-light:#EEEDFE;--purple-mid:#534AB7;--green:#5DCAA5;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;-webkit-text-size-adjust:100%}
+
+/* ── DESKTOP layout ── */
+.app{display:grid;grid-template-columns:360px 1fr;min-height:100vh}
+.left{position:sticky;top:0;height:100vh;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:2rem 1.75rem 1.5rem;overflow:hidden}
+.brand{margin-bottom:1.25rem}
+.brand h1{font-family:'DM Serif Display',serif;font-size:22px;font-weight:400;letter-spacing:-.01em}
+.brand p{font-size:12px;color:var(--muted);margin-top:4px;font-style:italic}
+.canvas-wrap{flex:1;display:flex;align-items:center;justify-content:center;position:relative;min-height:0}
+canvas#c{display:block;border-radius:14px;width:100%;max-width:310px}
+.flower-msg{position:absolute;bottom:0;left:0;right:0;text-align:center;font-size:13px;font-style:italic;color:var(--muted);line-height:1.55;padding:0 .5rem;min-height:2.8em;transition:opacity .3s}
+.growth-row{display:flex;align-items:center;gap:10px;margin-top:1rem}
+.gbar-track{flex:1;height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+.gbar-fill{height:100%;background:var(--purple);border-radius:2px;transition:width .9s cubic-bezier(.4,0,.2,1)}
+.stage-lbl{font-size:11px;color:var(--hint);white-space:nowrap;letter-spacing:.04em}
+.swatch-row{display:flex;gap:7px;margin-top:1rem;flex-wrap:wrap;align-items:center}
+.swatch-label{font-size:10px;color:var(--hint);letter-spacing:.06em;text-transform:uppercase;width:100%;margin-bottom:2px}
+.swatch{width:20px;height:20px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:border-color .15s,transform .1s;flex-shrink:0}
+.swatch:hover{transform:scale(1.15)}
+.swatch.sel{border-color:var(--text)}
+.right{padding:2rem 2.25rem 4rem;max-width:560px}
+.mobile-msg{display:none}
+
+/* ── MOBILE layout ── */
+@media(max-width:680px){
+  .app{display:block}
+
+  /* fixed header bar */
+  .left{
+    position:fixed;top:0;left:0;right:0;
+    height:auto;z-index:50;
+    border-right:none;border-bottom:1px solid var(--border);
+    padding:.7rem 1rem .6rem;
+    flex-direction:row;align-items:center;gap:.75rem;
+    box-shadow:0 1px 8px rgba(0,0,0,.06)
+  }
+  .canvas-wrap{flex:0 0 auto;width:96px;height:96px;min-height:unset;position:relative}
+  canvas#c{width:96px!important;height:96px!important;max-width:unset;border-radius:10px}
+  .flower-msg{display:none}
+  .left-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:.3rem}
+  .brand{margin-bottom:0}
+  .brand h1{font-size:16px}
+  .brand p{font-size:11px;margin-top:1px}
+  .growth-row{margin-top:0}
+  .stage-lbl{font-size:10px}
+  .swatch-row{margin-top:.2rem;gap:5px}
+  .swatch-label{display:none}
+  .swatch{width:15px;height:15px}
+
+  /* mobile message strip */
+  .mobile-msg{
+    display:block;
+    position:fixed;left:0;right:0;z-index:49;
+    background:var(--panel);border-bottom:1px solid var(--border);
+    padding:.45rem 1rem;font-size:12px;font-style:italic;
+    color:var(--muted);text-align:center;line-height:1.5;
+    transition:opacity .3s
+  }
+
+  /* push content below fixed bars */
+  .right{padding:.9rem 1rem 3rem;max-width:100%;margin-top:168px}
+
+  /* bigger tap targets */
+  .pill{padding:8px 14px!important;font-size:13px!important;min-height:36px}
+  .q-text{font-size:15px!important}
+  .care-btn{padding:10px 4px 9px!important;font-size:10px!important;min-height:56px}
+  .care-icon{font-size:18px!important}
+  .journal-btns{flex-direction:column;gap:8px}
+  .jbtn{width:100%;text-align:center;padding:12px 16px!important;font-size:13px!important}
+}
+.left-info{display:contents} /* desktop: no wrapper effect */
+
+/* ── shared ── */
+.sec-label{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--hint);margin-bottom:.9rem}
+.q-block{padding:1rem 1.1rem;border-radius:10px;margin-bottom:.55rem;border:1px solid var(--border);background:var(--panel);transition:border-color .3s,opacity .3s,box-shadow .3s}
+.q-block.locked{opacity:.35;pointer-events:none}
+.q-block.active{border-color:var(--purple);box-shadow:0 0 0 3px rgba(127,119,221,.08)}
+.q-block.done{border-color:var(--border);opacity:1}
+.q-tag{font-size:10px;letter-spacing:.07em;color:var(--hint);text-transform:uppercase;margin-bottom:.3rem}
+.q-text{font-family:'DM Serif Display',serif;font-size:15px;font-weight:400;color:var(--text);line-height:1.35;margin-bottom:.3rem}
+.q-sub{font-size:12px;color:var(--muted);line-height:1.55;margin-bottom:.6rem}
+.pill-row{display:flex;gap:6px;flex-wrap:wrap}
+.pill{padding:5px 13px;font-size:12px;font-family:'DM Sans',sans-serif;border:1px solid var(--border);border-radius:99px;background:var(--bg);color:var(--muted);cursor:pointer;transition:all .15s;line-height:1.4;-webkit-tap-highlight-color:transparent}
+.pill:hover,.pill:active{border-color:var(--purple);color:var(--purple-mid)}
+.pill.sel{border-color:var(--purple);background:var(--purple-light);color:var(--purple-mid);font-weight:500}
+.done-note{font-size:11px;color:var(--green);margin-top:.45rem;display:none;font-style:italic}
+.q6-block{padding:1rem 1.1rem;border-radius:10px;margin-bottom:.55rem;border:1px solid rgba(127,119,221,.3);background:var(--panel);transition:opacity .3s,box-shadow .3s}
+.q6-block.locked{opacity:.35;pointer-events:none}
+.q6-block.active{box-shadow:0 0 0 3px rgba(127,119,221,.1)}
+.q6-tag{font-size:10px;letter-spacing:.07em;color:var(--purple);text-transform:uppercase;margin-bottom:.3rem}
+.divider{height:1px;background:var(--border);margin:1.5rem 0}
+.care-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:.5rem}
+.care-btn{display:flex;flex-direction:column;align-items:center;gap:5px;padding:12px 6px 10px;border-radius:10px;border:1px solid var(--border);background:var(--panel);cursor:pointer;transition:all .15s;font-size:11px;color:var(--muted);font-family:'DM Sans',sans-serif;line-height:1.3;text-align:center;-webkit-tap-highlight-color:transparent}
+.care-btn:hover,.care-btn:active{border-color:var(--purple);color:var(--purple-mid);background:var(--purple-light)}
+.care-icon{font-size:16px;line-height:1}
+textarea{width:100%;min-height:95px;padding:.75rem .9rem;font-size:13px;font-family:'DM Sans',sans-serif;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:10px;resize:vertical;line-height:1.75;outline:none;transition:border-color .2s;-webkit-appearance:none}
+textarea:focus{border-color:var(--purple)}
+textarea::placeholder{color:var(--hint);font-style:italic}
+.journal-btns{display:flex;gap:8px;margin-top:.6rem}
+.jbtn{padding:8px 18px;font-size:12px;font-family:'DM Sans',sans-serif;border-radius:8px;border:1px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer;transition:all .15s;-webkit-tap-highlight-color:transparent}
+.jbtn:hover{background:var(--bg)}
+.jbtn.primary{border-color:var(--purple);color:var(--purple-mid)}
+.jbtn.primary:hover{background:var(--purple-light)}
+.entry-card{background:var(--panel);border-radius:10px;overflow:hidden;border:1px solid var(--border);margin-bottom:.55rem}
+.entry-head{display:flex;align-items:center;gap:10px;padding:.6rem .8rem;border-bottom:1px solid var(--border)}
+.entry-thumb{border-radius:6px;flex-shrink:0}
+.entry-stage{font-size:12px;color:var(--purple-mid);font-weight:500;font-style:italic}
+.entry-date{font-size:11px;color:var(--hint)}
+.entry-body{padding:.6rem .8rem;font-size:13px;color:var(--muted);line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.entry-dl{font-size:11px;color:var(--purple);cursor:pointer;padding:.4rem .8rem;display:inline-block}
+.entry-dl:hover{text-decoration:underline}
+#modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:200;align-items:center;justify-content:center;padding:1rem;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#modal.open{display:flex}
+.modal-box{background:var(--panel);border-radius:14px;border:1px solid var(--border);padding:1.25rem;max-width:400px;width:100%;max-height:88vh;overflow-y:auto}
+.modal-title{font-family:'DM Serif Display',serif;font-size:16px;font-weight:400;margin-bottom:1rem;color:var(--text)}
+#diary-canvas{border-radius:8px;display:block;margin:0 auto 1rem;max-width:100%;border:1px solid var(--border)}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="left">
+  <div class="canvas-wrap">
+    <canvas id="c" width="310" height="255"></canvas>
+    <div class="flower-msg" id="msg-desktop">Begin with the first question.<br>Let the flower find its shape.</div>
+  </div>
+  <div class="left-info">
+    <div class="brand"><h1>Breathing Garden</h1><p>a quiet space to tend to how you feel</p></div>
+    <div class="growth-row">
+      <div class="gbar-track"><div class="gbar-fill" id="gbar" style="width:3%"></div></div>
+      <div class="stage-lbl" id="slbl">seed</div>
+    </div>
+    <div class="swatch-row">
+      <div class="swatch-label">petal color</div>
+      <div id="swatches" style="display:flex;gap:5px;flex-wrap:wrap"></div>
+    </div>
+  </div>
+</div>
+
+<div class="mobile-msg" id="msg-mobile">Begin with the first question. Let the flower find its shape.</div>
+
+<div class="right">
+  <div class="sec-label" style="margin-top:.25rem">getting to know this flower</div>
+
+  <div class="q-block active" id="qb-bloom">
+    <div class="q-tag">01 · openness</div>
+    <div class="q-text">If you were a flower right now, you would be…</div>
+    <div class="q-sub">How much space do you have inside today?</div>
+    <div class="pill-row">
+      <button class="pill" data-q="bloom" data-v="0" onclick="ans(this)">closed</button>
+      <button class="pill" data-q="bloom" data-v="1" onclick="ans(this)">half open</button>
+      <button class="pill" data-q="bloom" data-v="2" onclick="ans(this)">slowly opening</button>
+      <button class="pill" data-q="bloom" data-v="3" onclick="ans(this)">in full bloom</button>
+    </div>
+    <div class="done-note" id="done-bloom"></div>
+  </div>
+
+  <div class="q-block locked" id="qb-weather">
+    <div class="q-tag">02 · surroundings</div>
+    <div class="q-text">The weather around this flower is…</div>
+    <div class="q-sub">What is the world outside like right now?</div>
+    <div class="pill-row">
+      <button class="pill" data-q="weather" data-v="0" onclick="ans(this)">stormy</button>
+      <button class="pill" data-q="weather" data-v="1" onclick="ans(this)">overcast</button>
+      <button class="pill" data-q="weather" data-v="2" onclick="ans(this)">partly cloudy</button>
+      <button class="pill" data-q="weather" data-v="3" onclick="ans(this)">sunny</button>
+    </div>
+    <div class="done-note" id="done-weather"></div>
+  </div>
+
+  <div class="q-block locked" id="qb-wind">
+    <div class="q-tag">03 · inner tension</div>
+    <div class="q-text">The wind around this flower is…</div>
+    <div class="q-sub">The weather outside is one thing — the wind inside is another.</div>
+    <div class="pill-row">
+      <button class="pill" data-q="wind" data-v="3" onclick="ans(this)">quite strong</button>
+      <button class="pill" data-q="wind" data-v="2" onclick="ans(this)">coming and going</button>
+      <button class="pill" data-q="wind" data-v="1" onclick="ans(this)">a gentle breeze</button>
+      <button class="pill" data-q="wind" data-v="0" onclick="ans(this)">almost still</button>
+    </div>
+    <div class="done-note" id="done-wind"></div>
+  </div>
+
+  <div class="q-block locked" id="qb-pose">
+    <div class="q-tag">04 · how it holds itself</div>
+    <div class="q-text">This flower's posture is…</div>
+    <div class="q-sub">The body never lies. How is this flower carrying itself?</div>
+    <div class="pill-row">
+      <button class="pill" data-q="pose" data-v="0" onclick="ans(this)">bowing down</button>
+      <button class="pill" data-q="pose" data-v="1" onclick="ans(this)">quietly still</button>
+      <button class="pill" data-q="pose" data-v="2" onclick="ans(this)">slowly lifting</button>
+      <button class="pill" data-q="pose" data-v="3" onclick="ans(this)">reaching upward</button>
+    </div>
+    <div class="done-note" id="done-pose"></div>
+  </div>
+
+  <div class="q-block locked" id="qb-env">
+    <div class="q-tag">05 · what it needs</div>
+    <div class="q-text">Right now, this flower most needs…</div>
+    <div class="q-sub">You've described the flower. What does it long for?</div>
+    <div class="pill-row">
+      <button class="pill" data-q="env" data-v="quiet" onclick="ans(this)">silence</button>
+      <button class="pill" data-q="env" data-v="warmth" onclick="ans(this)">warmth</button>
+      <button class="pill" data-q="env" data-v="flow" onclick="ans(this)">gentle movement</button>
+      <button class="pill" data-q="env" data-v="light" onclick="ans(this)">a little light</button>
+    </div>
+    <div class="done-note" id="done-env"></div>
+  </div>
+
+  <div class="q6-block locked" id="qb-heal">
+    <div class="q6-tag">06 · where healing begins — takes effect immediately</div>
+    <div class="q-text" style="font-family:'DM Serif Display',serif;font-size:15px;margin-bottom:.3rem">If you could give it one small gift…</div>
+    <div class="q-sub">Choose something for this flower — and for yourself.</div>
+    <div class="pill-row">
+      <button class="pill" data-q="heal" data-v="lesswind" onclick="ans(this)">less wind</button>
+      <button class="pill" data-q="heal" data-v="morelight" onclick="ans(this)">more light</button>
+      <button class="pill" data-q="heal" data-v="stable" onclick="ans(this)">more stillness</button>
+      <button class="pill" data-q="heal" data-v="floaty" onclick="ans(this)">more lightness</button>
+    </div>
+    <div class="done-note" id="done-heal"></div>
+  </div>
+
+  <div class="divider"></div>
+  <div class="sec-label">tend to your flower</div>
+  <div class="care-grid">
+    <button class="care-btn" onclick="act('water')"><div class="care-icon">&#128167;</div>water it</button>
+    <button class="care-btn" onclick="act('light')"><div class="care-icon">&#9728;</div>give light</button>
+    <button class="care-btn" onclick="act('breathe')"><div class="care-icon">&#127810;</div>breathe</button>
+    <button class="care-btn" onclick="act('whisper')"><div class="care-icon">&#129293;</div>whisper</button>
+    <button class="care-btn" onclick="act('sing')"><div class="care-icon">&#9835;</div>sing</button>
+  </div>
+
+  <div class="divider"></div>
+  <div class="sec-label">today's garden journal</div>
+  <textarea id="diary-text" placeholder="Write whatever comes. A word, a feeling, a small truth…"></textarea>
+  <div class="journal-btns">
+    <button class="jbtn primary" onclick="saveDiary()">save this page</button>
+    <button class="jbtn" onclick="previewDiary()">preview &amp; download</button>
+  </div>
+  <div id="entries-section" style="display:none;margin-top:1.5rem">
+    <div class="sec-label">saved entries</div>
+    <div id="entries-list"></div>
+  </div>
+</div>
+</div>
+
+<div id="modal">
+  <div class="modal-box">
+    <div class="modal-title">your garden journal</div>
+    <canvas id="diary-canvas" width="360" height="480"></canvas>
+    <div class="modal-btns">
+      <button class="jbtn" onclick="closeModal()">close</button>
+      <button class="jbtn primary" onclick="downloadDiary()">download</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── canvas size: responsive ───────────────────────────────────────
+var CV=document.getElementById('c');
+var W=310,H=255;
+
+function isMob(){return window.innerWidth<=680;}
+
+function setCanvasSize(){
+  if(isMob()){W=96;H=96;CV.width=96;CV.height=96;CV.style.width='96px';CV.style.height='96px';}
+  else{W=310;H=255;CV.width=310;CV.height=255;CV.style.width='';CV.style.height='';}
+}
+setCanvasSize();
+window.addEventListener('resize',setCanvasSize);
+
+var ctx=CV.getContext('2d');
+
+// ── message helper ────────────────────────────────────────────────
+function msg(t){
+  var dEl=document.getElementById('msg-desktop');
+  var mEl=document.getElementById('msg-mobile');
+  var plain=t.replace(/<br\s*\/?>/gi,' ');
+  dEl.style.opacity=0;mEl.style.opacity=0;
+  setTimeout(function(){dEl.innerHTML=t;mEl.textContent=plain;dEl.style.opacity=1;mEl.style.opacity=1;},180);
+}
+
+// ── mobile offset fix ─────────────────────────────────────────────
+function fixOffset(){
+  if(!isMob())return;
+  var lh=document.querySelector('.left').offsetHeight;
+  var mh=document.getElementById('msg-mobile').offsetHeight;
+  document.getElementById('msg-mobile').style.top=lh+'px';
+  document.querySelector('.right').style.marginTop=(lh+mh+2)+'px';
+}
+window.addEventListener('resize',fixOffset);
+// run after fonts load
+setTimeout(fixOffset,300);
+
+// ── swatches ──────────────────────────────────────────────────────
+var swColors=['#AFA9EC','#85B7EB','#5DCAA5','#F0997B','#ED93B1','#FAC775','#97C459','#D4537E','#B5D4F4','#9FE1CB'];
+var swEl=document.getElementById('swatches');
+swColors.forEach(function(c,i){
+  var d=document.createElement('div');
+  d.className='swatch'+(i===0?' sel':'');
+  d.style.background=c;d.dataset.col=c;
+  d.onclick=function(){pickColor(d,c);};
+  swEl.appendChild(d);
+});
+
+var stages=['seed','sprouting','growing','blooming','in full bloom'];
+var qOrder=['bloom','weather','wind','pose','env','heal'];
+var entries=[];
+
+var BASE={stemH:55,droop:0.08,windAmp:1.5,windSpeed:0.016,petalCount:0,petalLen:0,petalAlpha:0,bgR:242,bgG:244,bgB:252,rainAlpha:0,sunAlpha:0,warmth:0,lightOrbs:0,floatAmp:0,sR:50,sG:175,sB:165,pR:175,pG:169,pB:236,cR:250,cG:199,cB:117};
+var contrib={};
+var S=Object.assign({tick:0,particles:[],answers:{},actCount:0,growth:0.03,userColor:false,actStemH:0,actPetalLen:0,actAlpha:0,actWarmth:0,actOrbs:0,actFloat:0},JSON.parse(JSON.stringify(BASE)));
+Object.keys(BASE).forEach(function(k){S['t'+k]=S[k];});
+
+var SP=0.038;
+function lerps(){Object.keys(BASE).forEach(function(k){var tk='t'+k;if(S[tk]!==undefined)S[k]=S[k]+(S[tk]-S[k])*SP;});}
+function ri(n){return Math.round(n);}
+function hexRgb(h){return{r:parseInt(h.slice(1,3),16),g:parseInt(h.slice(3,5),16),b:parseInt(h.slice(5,7),16)};}
+function clamp(v,a,b){return Math.min(b,Math.max(a,v));}
+
+function pickColor(el,col){
+  document.querySelectorAll('.swatch').forEach(function(s){s.classList.remove('sel');});
+  el.classList.add('sel');var rgb=hexRgb(col);
+  S['tpR']=rgb.r;S['tpG']=rgb.g;S['tpB']=rgb.b;S.userColor=true;
+  msg('You chose this color. It suits your flower.');
+}
+function setSwatch(col){if(!col)return;document.querySelectorAll('.swatch').forEach(function(s){s.classList.toggle('sel',s.dataset.col===col);});}
+function updateBar(){document.getElementById('gbar').style.width=ri(S.growth*100)+'%';document.getElementById('slbl').textContent=stages[Math.min(4,Math.floor(S.growth*5))];}
+
+function recompute(){
+  var T=JSON.parse(JSON.stringify(BASE));
+  if(contrib.bloom){T.petalCount+=contrib.bloom.petalCount;T.petalLen+=contrib.bloom.petalLen;T.petalAlpha=Math.min(1,T.petalAlpha+contrib.bloom.petalAlpha);T.stemH+=contrib.bloom.dStemH;}
+  if(contrib.weather){T.bgR+=contrib.weather.bgDR;T.bgG+=contrib.weather.bgDG;T.bgB+=contrib.weather.bgDB;T.rainAlpha=contrib.weather.rainAlpha;T.sunAlpha=contrib.weather.sunAlpha;T.sR+=contrib.weather.sDR;T.sG+=contrib.weather.sDG;T.sB+=contrib.weather.sDB;}
+  if(contrib.wind){T.windAmp=contrib.wind.windAmp;T.windSpeed=contrib.wind.windSpeed;T.petalLen*=contrib.wind.petalMod;T.petalAlpha*=contrib.wind.alphaMod;}
+  if(contrib.pose){T.droop+=contrib.pose.droop;T.stemH*=contrib.pose.stemMod;if(!S.userColor){T.pR=contrib.pose.pR;T.pG=contrib.pose.pG;T.pB=contrib.pose.pB;}}
+  if(contrib.env){T.warmth+=contrib.env.warmth;T.lightOrbs+=contrib.env.lightOrbs;T.floatAmp+=contrib.env.floatAmp;T.bgR+=contrib.env.bgDR||0;T.bgG+=contrib.env.bgDG||0;T.bgB+=contrib.env.bgDB||0;if(!S.userColor&&contrib.env.pR){T.pR=contrib.env.pR;T.pG=contrib.env.pG;T.pB=contrib.env.pB;}if(contrib.env.cR){T.cR=contrib.env.cR;T.cG=contrib.env.cG;T.cB=contrib.env.cB;}}
+  if(contrib.heal){T.windAmp=Math.max(0,T.windAmp+contrib.heal.dWindAmp);T.windSpeed=Math.max(0.006,T.windSpeed+contrib.heal.dWindSpeed);T.floatAmp+=contrib.heal.dFloat;T.lightOrbs=Math.min(1,T.lightOrbs+contrib.heal.dOrbs);T.warmth=Math.min(1,T.warmth+contrib.heal.dWarmth);T.droop+=contrib.heal.dDroop;if(contrib.heal.dStemH)T.stemH=Math.max(55,T.stemH+contrib.heal.dStemH);if(contrib.heal.bgDR!==undefined){T.bgR+=contrib.heal.bgDR;T.bgG+=contrib.heal.bgDG;T.bgB+=contrib.heal.bgDB;}}
+  T.stemH=Math.min(160,T.stemH+S.actStemH);T.petalLen=Math.min(34,T.petalLen+S.actPetalLen);T.petalAlpha=Math.min(1,T.petalAlpha+S.actAlpha);T.warmth=Math.min(1,T.warmth+S.actWarmth);T.lightOrbs=Math.min(1,T.lightOrbs+S.actOrbs);T.floatAmp+=S.actFloat;
+  T.bgR=clamp(T.bgR,200,255);T.bgG=clamp(T.bgG,200,255);T.bgB=clamp(T.bgB,200,255);T.stemH=clamp(T.stemH,55,160);T.petalLen=Math.max(0,T.petalLen);T.petalAlpha=clamp(T.petalAlpha,0,1);T.windAmp=Math.max(0,T.windAmp);T.sR=clamp(T.sR,0,255);T.sG=clamp(T.sG,0,255);T.sB=clamp(T.sB,0,255);
+  Object.keys(T).forEach(function(k){var tk='t'+k;if(tk in S)S[tk]=T[k];});
+  var bloomG=contrib.bloom?[0.02,0.22,0.45,0.68][contrib.bloom.idx]:0.02;
+  S.growth=Math.min(0.97,bloomG+S.actCount*0.04);updateBar();
+}
+
+var qMsgs={bloom:{0:'Closed is not broken. It is waiting.',1:'Half open \u2014 that is enough for today.',2:'Slowly opening. There is quiet courage in that.',3:'In full bloom. The flower knows itself.'},weather:{0:'Even in the storm, the roots hold.',1:'Overcast skies are still skies. You are still here.',2:'Light comes through, piece by piece.',3:'The flower breathes easiest in the sun.'},wind:{3:'A strong wind \u2014 the flower holds on, and so do you.',2:'The wind comes and goes. So does this.',1:'Just a gentle breeze. The flower sways softly.',0:'Almost still. The flower opens all the way.'},pose:{0:'Bowing down is not giving up. Rest is allowed.',1:'Quietly still \u2014 there is peace in simply being.',2:'Slowly lifting. No rush.',3:'Reaching upward \u2014 this is the flower at home.'},env:{quiet:'Silence settles. So does the breath.',warmth:'Warmth arrives. The flower leans into it.',flow:'Something moves. Gently. Like water finding its way.',light:'A little light is all a flower needs to remember.'},heal:{lesswind:'The wind softens. The flower uncurls, just a little.',morelight:'Light gathers slowly, like a quiet promise.',stable:'Everything grows still. The flower finds its footing.',floaty:'Light as breath. The flower lifts, barely touching the air.'}};
+var actMsgs={water:['The flower drinks. So can you.','Water falls. Something in it exhales.'],light:['Light finds the petals. It always does.','You gave it light. That is no small thing.'],breathe:['Breathe in\u2026 breathe out\u2026 you share this air.','Slow down. The flower is already waiting.'],whisper:['The flower holds what you said.','Some things only need to be spoken once.'],sing:['A melody moves through the petals.','The flower sways. It knows this song.']};
+
+function unlockNext(q){var idx=qOrder.indexOf(q);if(idx<qOrder.length-1){var nb=document.getElementById('qb-'+qOrder[idx+1]);if(nb){nb.classList.remove('locked');nb.classList.add('active');}}}
+
+function ans(btn){
+  var q=btn.dataset.q,v=btn.dataset.v;
+  document.querySelectorAll('[data-q="'+q+'"]').forEach(function(b){b.classList.remove('sel');});
+  btn.classList.add('sel');S.answers[q]=v;
+  buildContrib(q,v);recompute();
+  var m=qMsgs[q],k=isNaN(v)?v:parseInt(v);msg(m[k]||'');
+  var qb=document.getElementById('qb-'+q);if(qb){qb.classList.remove('active');qb.classList.add('done');}
+  var dn=document.getElementById('done-'+q);if(dn){dn.style.display='block';dn.textContent='noted \u2014 you can always change this';}
+  unlockNext(q);
+}
+
+function buildContrib(q,v){
+  var vi=parseInt(v);
+  if(q==='bloom'){contrib.bloom={idx:vi,petalCount:[0,5,8,12][vi],petalLen:[0,14,20,28][vi],petalAlpha:[0,0.55,0.78,1.0][vi],dStemH:[0,35,63,93][vi]};}
+  if(q==='weather'){var bgDs=[[-14,-12,4],[-7,-6,-7],[-2,3,-10],[3,8,-14]],sDs=[[70,-27,45],[30,0,10],[0,10,-5],[-21,-17,-48]];contrib.weather={bgDR:bgDs[vi][0],bgDG:bgDs[vi][1],bgDB:bgDs[vi][2],rainAlpha:[0.5,0,0,0][vi],sunAlpha:[0,0,0.4,0.85][vi],sDR:sDs[vi][0],sDG:sDs[vi][1],sDB:sDs[vi][2]};}
+  if(q==='wind'){contrib.wind={windAmp:[0,1.5,4.5,9][vi],windSpeed:[0.008,0.014,0.021,0.033][vi],petalMod:[1,1,0.96,0.88][vi],alphaMod:[1,1,0.97,0.78][vi]};}
+  if(q==='pose'){var droops=[0.5,0.0,-0.22,-0.4],mods=[0.82,1.0,1.08,1.18],cols=['#ED93B1','#B5D4F4','#AFA9EC','#9FE1CB'];var rgb=hexRgb(cols[vi]);contrib.pose={droop:droops[vi],stemMod:mods[vi],pR:rgb.r,pG:rgb.g,pB:rgb.b};if(!S.userColor)setSwatch(cols[vi]);}
+  if(q==='env'){var map={quiet:{warmth:0,lightOrbs:0,floatAmp:0,bgDR:-7,bgDG:-7,bgDB:-4},warmth:{warmth:0.8,lightOrbs:0,floatAmp:0,bgDR:10,bgDG:1,bgDB:-22,pR:240,pG:153,pB:123,cR:250,cG:180,cB:80},flow:{warmth:0,lightOrbs:0,floatAmp:4,bgDR:0,bgDG:0,bgDB:0},light:{warmth:0,lightOrbs:0.8,floatAmp:0,bgDR:6,bgDG:6,bgDB:3}};contrib.env=map[v];if(v==='flow')spawnFlow();if(!S.userColor&&contrib.env.pR)setSwatch(v==='warmth'?'#F0997B':null);}
+  if(q==='heal'){var map2={lesswind:{dWindAmp:-5,dWindSpeed:-0.012,dFloat:0,dOrbs:0,dWarmth:0,dDroop:0},morelight:{dWindAmp:0,dWindSpeed:0,dFloat:0,dOrbs:0.7,dWarmth:0.3,dDroop:0,bgDR:8,bgDG:8,bgDB:3},stable:{dWindAmp:-6,dWindSpeed:-0.015,dFloat:-3,dOrbs:0,dWarmth:0,dDroop:-0.2},floaty:{dWindAmp:0,dWindSpeed:0,dFloat:5,dOrbs:0,dWarmth:0,dDroop:-0.15,dStemH:12}};contrib.heal=map2[v];if(v==='morelight')spawnLightBurst();if(v==='floaty')spawnFlow();}
+}
+
+function getTip(){var groundY=H-28,stemH=S.stemH;var sc=isMob()?W/310:1;stemH=Math.min(stemH*sc,H*0.7);var sway=Math.sin(S.tick*S.windSpeed)*S.windAmp*sc;return{x:W/2+sway+Math.sin(S.droop)*stemH*.72,y:groundY-stemH+Math.cos(S.droop)*stemH*.07-Math.sin(S.tick*.022)*S.floatAmp*sc};}
+
+function act(type){
+  S.actCount=Math.min(S.actCount+1,12);var tip=getTip();
+  if(type==='water'){S.actStemH=Math.min(22,S.actStemH+3);for(var i=0;i<12;i++)S.particles.push({x:tip.x+(Math.random()-.5)*55,y:tip.y-15+Math.random()*8,vx:(Math.random()-.5)*1.4,vy:.8+Math.random()*1.8,alpha:.85,r:2+Math.random()*2,color:'#85B7EB',g:.07});}
+  if(type==='light'){S.actWarmth=Math.min(.45,S.actWarmth+.1);S.actPetalLen=Math.min(7,S.actPetalLen+1.5);for(var i=0;i<18;i++){var a=(i/18)*Math.PI*2;S.particles.push({x:tip.x,y:tip.y,vx:Math.cos(a)*2.5,vy:Math.sin(a)*2.5-.5,alpha:.9,r:2+Math.random()*2.5,color:'#FAC775',g:.03});}}
+  if(type==='breathe'){S.actFloat=Math.min(5,S.actFloat+1.5);for(var i=0;i<12;i++){var a=(i/12)*Math.PI*2;S.particles.push({x:tip.x+Math.cos(a)*6,y:tip.y+Math.sin(a)*6,vx:Math.cos(a)*1.1,vy:Math.sin(a)*1.1-.2,alpha:.65,r:3,color:'#AFA9EC',g:.008});}}
+  if(type==='whisper'){S.actAlpha=Math.min(.18,S.actAlpha+.045);for(var i=0;i<10;i++)S.particles.push({x:tip.x+(Math.random()-.5)*45,y:tip.y+Math.random()*15,vx:(Math.random()-.5)*.9,vy:-.6-Math.random()*.9,alpha:.6,r:2+Math.random()*2.5,color:'#ED93B1',g:-.008});}
+  if(type==='sing'){S.actOrbs=Math.min(.55,S.actOrbs+.13);S.actFloat=Math.min(5,S.actFloat+.8);for(var i=0;i<14;i++){var a=(i/14)*Math.PI*2+Math.random()*.5,r=10+Math.random()*20;S.particles.push({x:tip.x+Math.cos(a)*r,y:tip.y+Math.sin(a)*r,vx:Math.cos(a)*1.6,vy:Math.sin(a)*1.6-.8,alpha:.8,r:2+Math.random()*2.8,color:'#9FE1CB',g:.02});}}
+  recompute();var list=actMsgs[type];msg(list[Math.floor(Math.random()*list.length)]);
+}
+
+function spawnFlow(){for(var i=0;i<16;i++)S.particles.push({x:30+Math.random()*(W-60),y:H-10+Math.random()*15,vx:(Math.random()-.35)*1.3,vy:-.7-Math.random()*1.4,alpha:.65,r:1.8+Math.random()*2.2,color:'hsl('+(200+Math.random()*70)+',55%,72%)',g:.02});}
+function spawnLightBurst(){var tip=getTip();for(var i=0;i<22;i++){var a=Math.random()*Math.PI*2;S.particles.push({x:tip.x+(Math.random()-.5)*50,y:tip.y+(Math.random()-.5)*40,vx:Math.cos(a)*1.8,vy:Math.sin(a)*1.4-1.2,alpha:.9,r:2+Math.random()*3.5,color:'hsl('+(42+Math.random()*25)+',88%,72%)',g:.02});}}
+
+function drawFlower(c2,w2,h2){
+  var cx=w2/2,groundY=h2-28;
+  var sc=w2<150?w2/310:1;
+  var stemH=Math.min(S.stemH*sc,h2*.7);
+  var sway=Math.sin(S.tick*S.windSpeed)*S.windAmp*sc;
+  var turb=S.windAmp>4?Math.sin(S.tick*S.windSpeed*3.3)*S.windAmp*.28*sc:0;
+  var floatY=Math.sin(S.tick*.022)*S.floatAmp*sc;
+  var tipX=cx+sway+turb+Math.sin(S.droop)*stemH*.72;
+  var tipY=groundY-stemH+Math.cos(S.droop)*stemH*.07-floatY;
+  var stemC='rgb('+ri(S.sR)+','+ri(S.sG)+','+ri(S.sB)+')';
+
+  c2.fillStyle='rgb('+ri(S.bgR)+','+ri(S.bgG)+','+ri(S.bgB)+')';c2.fillRect(0,0,w2,h2);
+
+  if(S.rainAlpha>.02&&sc===1){c2.save();c2.globalAlpha=S.rainAlpha;c2.strokeStyle='rgba(130,155,220,.6)';c2.lineWidth=1;c2.lineCap='round';for(var i=0;i<14;i++){var rx=(i*61+S.tick*2.5)%w2,ry=(i*43+S.tick*3.5)%(h2-50);c2.beginPath();c2.moveTo(rx,ry);c2.lineTo(rx-4,ry+16);c2.stroke();}c2.restore();}
+  if(S.sunAlpha>.02){var sx=w2*.86,sy=h2*.11,sr=w2*.09;var gr=c2.createRadialGradient(sx,sy,2,sx,sy,sr*5);gr.addColorStop(0,'rgba(255,220,110,'+(S.sunAlpha*.3)+')');gr.addColorStop(1,'rgba(255,220,110,0)');c2.fillStyle=gr;c2.fillRect(0,0,w2,h2);c2.fillStyle='rgba(255,230,130,'+(S.sunAlpha*.8)+')';c2.beginPath();c2.arc(sx,sy,sr,0,Math.PI*2);c2.fill();}
+  if(S.warmth>.02){var gr2=c2.createRadialGradient(cx,h2*.4,5,cx,h2*.4,w2*.7);gr2.addColorStop(0,'rgba(255,200,120,'+(S.warmth*.22)+')');gr2.addColorStop(1,'rgba(255,200,120,0)');c2.fillStyle=gr2;c2.fillRect(0,0,w2,h2);}
+  if(S.lightOrbs>.02&&sc===1){[[w2*.18,h2*.15],[w2*.74,h2*.11],[w2*.55,h2*.3],[w2*.26,h2*.44]].forEach(function(pos,i){var p=.5+.5*Math.sin(S.tick*.03+i*1.4);c2.fillStyle='rgba(215,228,255,'+(S.lightOrbs*p*.2)+')';c2.beginPath();c2.arc(pos[0],pos[1],16+p*7,0,Math.PI*2);c2.fill();c2.fillStyle='rgba(240,245,255,'+(S.lightOrbs*p*.65)+')';c2.beginPath();c2.arc(pos[0],pos[1],3+p*1.5,0,Math.PI*2);c2.fill();});}
+  if(S.windAmp>2.5&&sc===1){var wa=Math.min(.4,(S.windAmp-2.5)/8);c2.strokeStyle='rgba(170,195,230,'+wa+')';c2.lineWidth=1;c2.lineCap='round';for(var i=0;i<6;i++){var wy=48+i*25,wx=((S.tick*(S.windAmp*.14)+i*65)%(w2+70))-35;c2.beginPath();c2.moveTo(wx,wy);c2.lineTo(wx+18+i*5,wy+2);c2.stroke();}}
+
+  c2.fillStyle=stemC+'22';c2.beginPath();c2.ellipse(cx,groundY+4,(26+stemH*.12),5*sc,0,0,Math.PI*2);c2.fill();
+  c2.strokeStyle=stemC;c2.lineWidth=(2.5+S.growth*3)*sc;c2.lineCap='round';
+  c2.beginPath();c2.moveTo(cx,groundY);c2.quadraticCurveTo(cx+sway*.4,groundY-stemH*.5,tipX,tipY);c2.stroke();
+
+  var la=Math.min(1,(stemH-60*sc)/70);
+  if(la>.05&&sc===1){dLeaf(c2,cx,groundY-stemH*.36,sway,true,stemC,la*.9);if(stemH>100)dLeaf(c2,cx,groundY-stemH*.62,sway,false,stemC,la*.75);}
+
+  if(S.petalCount<.5){c2.fillStyle=stemC;c2.beginPath();c2.ellipse(tipX,tipY+4*sc,3.5*sc,8*sc,0,0,Math.PI*2);c2.fill();}
+  if(S.petalAlpha>.02&&S.petalLen>1){
+    var pc=Math.ceil(S.petalCount),pl=S.petalLen*sc;
+    var pr=ri(S.pR),pg=ri(S.pG),pb=ri(S.pB);
+    for(var i=0;i<pc;i++){var frac=Math.min(1,S.petalCount-i+1),ang=(i/pc)*Math.PI*2-Math.PI/2+sway*.025;c2.fillStyle='rgba('+pr+','+pg+','+pb+','+(S.petalAlpha*frac*.82)+')';c2.beginPath();c2.ellipse(tipX+Math.cos(ang)*pl*.55,tipY+Math.sin(ang)*pl*.55,pl*.34,pl*.17,ang,0,Math.PI*2);c2.fill();}
+    var cr=(4+S.growth*10)*sc;
+    c2.fillStyle='rgba('+ri(S.cR)+','+ri(S.cG)+','+ri(S.cB)+','+S.petalAlpha+')';c2.beginPath();c2.arc(tipX,tipY,cr,0,Math.PI*2);c2.fill();
+    c2.fillStyle='rgba(255,255,255,'+(S.petalAlpha*.45)+')';c2.beginPath();c2.arc(tipX-cr*.3,tipY-cr*.3,cr*.36,0,Math.PI*2);c2.fill();
+  }
+  if(sc===1){S.particles=S.particles.filter(function(p){return p.alpha>.02;});for(var i=0;i<S.particles.length;i++){var p=S.particles[i];c2.globalAlpha=p.alpha;c2.fillStyle=p.color;c2.beginPath();c2.arc(p.x,p.y,p.r,0,Math.PI*2);c2.fill();p.x+=p.vx;p.y+=p.vy;p.vy+=(p.g!==undefined?p.g:.025);p.alpha-=.015;p.r*=.979;}}
+  c2.globalAlpha=1;
+}
+function dLeaf(c2,cx,y,sway,left,col,alpha){var d=left?-1:1,lx=cx+sway*.35;c2.fillStyle=col+ri(alpha*138).toString(16).padStart(2,'0');c2.beginPath();c2.moveTo(lx,y);c2.quadraticCurveTo(lx+d*24,y-10,lx+d*30,y);c2.quadraticCurveTo(lx+d*22,y+8,lx,y);c2.fill();}
+
+function draw(){lerps();drawFlower(ctx,W,H);}
+function loop(){S.tick++;draw();requestAnimationFrame(loop);}
+loop();
+
+// ── diary ──────────────────────────────────────────────────────────
+function getDateStr(){var d=new Date();var mo=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return mo[d.getMonth()]+' '+d.getDate()+', '+d.getFullYear()+' \u00b7 '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+function getStageStr(){return stages[Math.min(4,Math.floor(S.growth*5))];}
+function captureFlower(){var oc=document.createElement('canvas');oc.width=310;oc.height=255;drawFlower(oc.getContext('2d'),310,255);return oc.toDataURL('image/png');}
+
+function saveDiary(){var text=document.getElementById('diary-text').value.trim();if(!text){msg('Write something first \u2014 even just a few words.');return;}entries.unshift({date:getDateStr(),stage:getStageStr(),text:text,imgData:captureFlower()});renderEntries();document.getElementById('diary-text').value='';msg('This page has been kept.');}
+function renderEntries(){var sec=document.getElementById('entries-section'),list=document.getElementById('entries-list');sec.style.display=entries.length?'block':'none';list.innerHTML=entries.map(function(e,i){return'<div class="entry-card"><div class="entry-head"><img class="entry-thumb" src="'+e.imgData+'" width="52" height="42" alt="flower"><div><div class="entry-stage">'+e.stage+'</div><div class="entry-date">'+e.date+'</div></div></div><div class="entry-body">'+e.text+'</div><span class="entry-dl" onclick="downloadEntry('+i+')">download this entry \u2193</span></div>';}).join('');}
+
+function makeDiaryCanvas(entry){var dc=document.getElementById('diary-canvas'),dw=360,dh=480;dc.width=dw;dc.height=dh;var dc2=dc.getContext('2d');dc2.fillStyle='#f8f7fc';dc2.fillRect(0,0,dw,dh);dc2.fillStyle='rgba('+ri(S.pR)+','+ri(S.pG)+','+ri(S.pB)+',.28)';dc2.fillRect(0,0,dw,6);var img=new Image();img.src=entry.imgData;img.onload=function(){var fh=Math.round(dw*(255/310));dc2.drawImage(img,0,8,dw,fh);var fg=dc2.createLinearGradient(0,fh-40,0,fh+8);fg.addColorStop(0,'rgba(248,247,252,0)');fg.addColorStop(1,'rgba(248,247,252,1)');dc2.fillStyle=fg;dc2.fillRect(0,fh-40,dw,48);dc2.font='11px sans-serif';dc2.fillStyle='#999';dc2.textAlign='left';dc2.fillText(entry.date,24,fh+22);dc2.font='italic 11px sans-serif';dc2.fillStyle='#534AB7';dc2.fillText('\u00b7 '+entry.stage,24+dc2.measureText(entry.date).width+8,fh+22);dc2.strokeStyle='rgba(127,119,221,.2)';dc2.lineWidth=.5;dc2.beginPath();dc2.moveTo(24,fh+32);dc2.lineTo(dw-24,fh+32);dc2.stroke();dc2.font='14px sans-serif';dc2.fillStyle='#44413e';dc2.textAlign='left';var maxW=dw-48,lineH=22,words=entry.text.split(' '),line='',y=fh+54;for(var wi=0;wi<words.length;wi++){var test=line+(line?' ':'')+words[wi];if(dc2.measureText(test).width>maxW&&line){dc2.fillText(line,24,y);line=words[wi];y+=lineH;if(y>dh-40)break;}else line=test;}if(line&&y<=dh-40)dc2.fillText(line,24,y);dc2.fillStyle='rgba('+ri(S.pR)+','+ri(S.pG)+','+ri(S.pB)+',.2)';dc2.fillRect(0,dh-5,dw,5);};}
+
+function previewDiary(){var text=document.getElementById('diary-text').value.trim();if(!text){msg('Write something first, then create your journal image.');return;}makeDiaryCanvas({date:getDateStr(),stage:getStageStr(),text:text,imgData:captureFlower()});document.getElementById('modal').classList.add('open');}
+function closeModal(){document.getElementById('modal').classList.remove('open');}
+function downloadDiary(){setTimeout(function(){var dc=document.getElementById('diary-canvas'),a=document.createElement('a');a.href=dc.toDataURL('image/png');a.download='garden-journal-'+new Date().toISOString().slice(0,10)+'.png';a.click();},120);}
+function downloadEntry(i){makeDiaryCanvas(entries[i]);setTimeout(function(){var dc=document.getElementById('diary-canvas'),a=document.createElement('a');a.href=dc.toDataURL('image/png');a.download='garden-journal-'+new Date().toISOString().slice(0,10)+'.png';a.click();},300);}
+</script>
+</body>
+</html>
